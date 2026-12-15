@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.json">
+<title>عملائي</title>
+<style>
+  :root { --p:#2563eb; --bg:#f3f4f6; --card:#fff; --txt:#111827; --mut:#6b7280; --red:#dc2626; }
+  body.dark { --bg:#0f172a; --card:#1e293b; --txt:#e5e7eb; --mut:#94a3b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Tahoma, Arial, sans-serif; background:var(--bg); color:var(--txt); padding-bottom:90px; }
+  header { background:var(--p); color:#fff; padding:16px; position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:20px; }
+  .wrap { padding:12px; max-width:600px; margin:auto; }
+  input, select, textarea { width:100%; padding:12px; font-size:16px; border:1px solid #d1d5db; border-radius:10px; margin-bottom:10px; font-family:inherit; background:#fff; color:#111827; }
+  body.dark input, body.dark select, body.dark textarea { background:#1e293b; color:#e5e7eb; border-color:#334155; }
+  button { font-family:inherit; font-size:16px; border:none; border-radius:10px; padding:12px 16px; cursor:pointer; }
+  .btn { background:var(--p); color:#fff; width:100%; }
+  .btn2 { background:#e5e7eb; color:#111827; }
+  body.dark .btn2 { background:#334155; color:#e5e7eb; }
+  .btnr { background:var(--red); color:#fff; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card h3 { margin:0 0 4px; font-size:17px; }
+  .mut { color:var(--mut); font-size:14px; margin:2px 0; }
+  .badge { display:inline-block; font-size:12px; padding:3px 8px; border-radius:20px; background:#dbeafe; color:#1e40af; margin-top:4px; }
+  body.dark .badge { background:#1e3a8a; color:#bfdbfe; }
+  .due { color:var(--red); font-weight:bold; }
+  .alert { background:#fef3c7; border-radius:12px; padding:12px; margin-bottom:12px; color:#111827; }
+  body.dark .alert { background:#422006; color:#fde68a; }
+  .actions { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .actions button { padding:8px 12px; font-size:14px; }
+  .sortbar { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+  .chip { padding:8px 14px; font-size:14px; border-radius:20px; background:#e5e7eb; color:#111827; white-space:nowrap; }
+  .chip.on { background:var(--p); color:#fff; }
+  body.dark .chip { background:#334155; color:#e5e7eb; }
+  .sortbar select { margin:0; }
+  nav { position:fixed; bottom:0; left:0; right:0; background:var(--card); display:flex; border-top:1px solid #e5e7eb; padding-bottom:env(safe-area-inset-bottom); }
+  nav button { flex:1; background:none; color:var(--mut); border-radius:0; padding:12px 4px; font-size:14px; }
+  nav button.on { color:var(--p); font-weight:bold; }
+  .hidden { display:none; }
+  .empty { text-align:center; color:var(--mut); padding:30px 10px; }
+  label { font-size:14px; color:var(--mut); display:block; margin-bottom:4px; }
+  .hist { border-top:1px solid #e5e7eb; padding-top:6px; margin-top:6px; }
+  #modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center; z-index:50; padding:16px; }
+  #modal .box { background:var(--card); color:var(--txt); border-radius:14px; padding:16px; width:100%; max-width:420px; }
+  #modal .row { display:flex; gap:8px; }
+  #modal .row > * { flex:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📇 عملائي</h1>
+  <button id="theme-btn" onclick="toggleTheme()" style="background:rgba(255,255,255,.2);color:#fff;padding:8px 12px;font-size:18px">🌙</button>
+</header>
+
+<div class="wrap">
+  <!-- القائمة -->
+  <section id="s-list">
+    <div id="alerts"></div>
+    <input id="search" placeholder="🔍 دور بالاسم أو الموبايل أو المشروع أو نوع الوحدة (فيلا/شقة)...">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="btn2" style="flex:1" onclick="exportData()">💾 نسخة احتياطية</button>
+      <label class="btn2" style="flex:1;text-align:center;border-radius:10px;padding:12px 16px;cursor:pointer">📥 استرجاع
+        <input type="file" accept="application/json,.json" onchange="importData(this)" style="display:none">
+      </label>
+    </div>
+    <div id="chips" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px"></div>
+    <div class="sortbar">
+      <label style="margin:0;white-space:nowrap">رتّب حسب:</label>
+      <select id="sort">
+        <option value="project">المشروع المطلوب</option>
+        <option value="name">الاسم</option>
+        <option value="next">تاريخ المتابعة</option>
+        <option value="new">الأحدث</option>
+        <option value="last">آخر تواصل (الأقدم الأول)</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <!-- إضافة / تعديل -->
+  <section id="s-form" class="hidden">
+    <h2 id="form-title">عميل جديد</h2>
+    <input type="hidden" id="f-id">
+    <label>الاسم *</label><input id="f-name" placeholder="اسم العميل">
+    <label>الموبايل</label><input id="f-phone" type="tel" placeholder="01xxxxxxxxx">
+    <label>المشروع المطلوب</label><input id="f-project" placeholder="اسم المشروع">
+    <label>الميزانية (جنيه)</label><input id="f-budget" type="number" inputmode="numeric" placeholder="مثلاً 2500000">
+    <label>المقدم (جنيه)</label><input id="f-down" type="number" inputmode="numeric">
+    <label>القسط الشهري (جنيه)</label><input id="f-installment" type="number" inputmode="numeric">
+    <label>نوع الوحدة</label>
+    <select id="f-type">
+      <option value="">-- اختار --</option>
+      <option>فيلا</option>
+      <option>شقة</option>
+      <option>دوبلكس</option>
+      <option>تاون هاوس</option>
+      <option>أرض</option>
+      <option>محل / إداري</option>
+      <option>أخرى</option>
+    </select>
+    <label>الاستلام المطلوب</label>
+    <select id="f-handover">
+      <option value="">-- اختار --</option>
+      <option>فوري</option>
+      <option>خلال 6 شهور</option>
+      <option>خلال سنة</option>
+      <option>خلال سنتين</option>
+      <option>أكتر من سنتين</option>
+      <option>مش مهم</option>
+    </select>
+    <label>تاريخ أول مكالمة</label><input id="f-first" type="date">
+    <label>الحالة</label>
+    <select id="f-status">
+      <option>جديد</option>
+      <option>متابعة</option>
+      <option>مهتم</option>
+      <option>تم البيع</option>
+      <option>مش مهتم</option>
+    </select>
+    <label>تاريخ المتابعة الجاية</label><input id="f-next" type="date">
+    <label>ملاحظات</label><textarea id="f-notes" rows="3" placeholder="أي تفاصيل مهمة"></textarea>
+    <button class="btn" onclick="saveClient()">💾 حفظ</button>
+    <div style="height:8px"></div>
+    <button class="btn btn2" style="width:100%" onclick="showScreen('list')">رجوع</button>
+  </section>
+
+  <!-- التفاصيل -->
+  <section id="s-detail" class="hidden"><div id="detail"></div></section>
+</div>
+
+<nav>
+  <button id="nav-list" class="on" onclick="showScreen('list')">📋 العملاء</button>
+  <button onclick="openNew()">➕ عميل جديد</button>
+</nav>
+
+<div id="modal">
+  <div class="box">
+    <div id="m-msg" style="margin-bottom:10px"></div>
+    <textarea id="m-txt" rows="3" style="display:none"></textarea>
+    <select id="m-sel" style="display:none"></select>
+    <div class="row">
+      <button id="m-ok" class="btn">تأكيد</button>
+      <button id="m-cancel" class="btn2">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'crm_clients_v1';
+const OUTCOMES = ['لم يرد','تم الكلام','طلب يتكلم بعدين','مهتم وهيرد','مش مهتم','تم الحجز / البيع'];
+let clients = [];
+try { clients = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { clients = []; }
+clients.forEach(c => { c.history = c.history || []; });
+let currentId = null;
+let typeFilter = 'الكل';
+const TYPES = ['الكل','فيلا','شقة','دوبلكس','تاون هاوس','أرض','محل / إداري','أخرى'];
+function renderChips() {
+  document.getElementById('chips').innerHTML = TYPES.map(t => `<button class="chip${t === typeFilter ? ' on' : ''}" onclick="setType('${t}')">${t}</button>`).join('');
+}
+function setType(t) { typeFilter = t; renderChips(); render(); }
+
+// ---------- النسخ الاحتياطي ----------
+async function exportData() {
+  const data = JSON.stringify({ app: 'crm', version: 1, exported: new Date().toISOString(), clients }, null, 2);
+  let dl = null;
+  try { dl = window.claude ? await window.claude.use('downloads') : null; } catch (e) { dl = null; }
+  if (!dl) { toast('حفظ الملف مش متاح في الصفحة دي. جرب تفتحها من الرابط مباشرة'); return; }
+  try {
+    await dl.save({ filename: 'crm-backup-' + today() + '.json', data });
+  } catch (e) {
+    toast('الحفظ ماتمش، جرب تاني');
+  }
+}
+
+function importData(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let parsed;
+    try { parsed = JSON.parse(reader.result); } catch (e) { toast('الملف ده مش ملف نسخة احتياطية صالح'); return; }
+    if (!parsed || !Array.isArray(parsed.clients)) { toast('الملف ده مش ملف نسخة احتياطية صالح'); return; }
+    const existing = new Set(clients.map(c => c.id));
+    const fresh = parsed.clients.filter(c => c && c.id && c.name && !existing.has(c.id));
+    if (!fresh.length) { toast('مفيش عملاء جداد في الملف'); return; }
+    openModal('هيتضاف ' + fresh.length + ' عميل جديد من الملف (العملاء الموجودين مش هيتغيروا). تكمل؟', 'none', ok => {
+      if (!ok) return;
+      fresh.forEach(c => { c.history = c.history || []; clients.push(c); });
+      save();
+      render();
+      toast('تم استرجاع ' + fresh.length + ' عميل');
+    });
+  };
+  reader.readAsText(file);
+}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(clients)); } catch (e) {} }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function today() { return new Date().toISOString().slice(0,10); }
+function nowTime() { return new Date().toTimeString().slice(0,5); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+// ---------- الوضع الفاتح / الغامق ----------
+function applyTheme() {
+  let dark = false;
+  try { dark = localStorage.getItem('crm_theme') === 'dark'; } catch (e) {}
+  document.body.classList.toggle('dark', dark);
+  document.getElementById('theme-btn').textContent = dark ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  const dark = !document.body.classList.contains('dark');
+  try { localStorage.setItem('crm_theme', dark ? 'dark' : 'light'); } catch (e) {}
+  applyTheme();
+}
+
+// ---------- نافذة داخلية بدل prompt/confirm ----------
+function openModal(msg, mode, cb) {
+  // mode: 'none' | 'text' | 'select'
+  const m = document.getElementById('modal');
+  document.getElementById('m-msg').textContent = msg;
+  const t = document.getElementById('m-txt');
+  const s = document.getElementById('m-sel');
+  t.style.display = mode === 'text' ? 'block' : 'none';
+  s.style.display = mode === 'select' ? 'block' : 'none';
+  t.value = '';
+  if (mode === 'select') s.innerHTML = OUTCOMES.map(o => `<option>${o}</option>`).join('');
+  m.style.display = 'flex';
+  document.getElementById('m-ok').onclick = () => {
+    m.style.display = 'none';
+    if (mode === 'text') cb(t.value);
+    else if (mode === 'select') cb({ outcome: s.value, note: t.value });
+    else cb(true);
+  };
+  document.getElementById('m-cancel').onclick = () => { m.style.display = 'none'; cb(null); };
+  if (mode === 'select') { /* عرض حقل الملاحظة مع القائمة */ t.style.display = 'block'; t.placeholder = 'ملاحظة (اختياري)'; }
+  if (mode === 'text') t.focus();
+}
+function toast(msg) { openModal(msg, 'none', () => {}); }
+
+// ---------- التنقل ----------
+function showScreen(name) {
+  ['list','form','detail'].forEach(s => document.getElementById('s-'+s).classList.add('hidden'));
+  document.getElementById('s-'+name).classList.remove('hidden');
+  document.getElementById('nav-list').classList.toggle('on', name === 'list');
+  if (name === 'list') render();
+  window.scrollTo(0,0);
+}
+
+// ---------- الإضافة والتعديل ----------
+const FIELDS = ['f-name','f-phone','f-project','f-type','f-handover','f-first','f-budget','f-down','f-installment','f-status','f-next','f-notes'];
+function openNew() {
+  currentId = null;
+  document.getElementById('form-title').textContent = 'عميل جديد';
+  FIELDS.forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-status').value = 'جديد';
+  showScreen('form');
+}
+function openEdit(id) {
+  const c = clients.find(x => x.id === id);
+  if (!c) return;
+  currentId = id;
+  document.getElementById('form-title').textContent = 'تعديل بيانات العميل';
+  document.getElementById('f-name').value = c.name || '';
+  document.getElementById('f-phone').value = c.phone || '';
+  document.getElementById('f-project').value = c.project || '';
+  document.getElementById('f-type').value = c.type || '';
+  document.getElementById('f-handover').value = c.handover || '';
+  document.getElementById('f-first').value = c.first || '';
+  document.getElementById('f-budget').value = c.budget || '';
+  document.getElementById('f-down').value = c.down || '';
+  document.getElementById('f-installment').value = c.installment || '';
+  document.getElementById('f-status').value = c.status || 'جديد';
+  document.getElementById('f-next').value = c.next || '';
+  document.getElementById('f-notes').value = c.notes || '';
+  showScreen('form');
+}
+function saveClient() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { toast('اكتب اسم العميل'); return; }
+  const data = {
+    name,
+    phone: document.getElementById('f-phone').value.trim(),
+    project: document.getElementById('f-project').value.trim(),
+    type: document.getElementById('f-type').value,
+    handover: document.getElementById('f-handover').value,
+    first: document.getElementById('f-first').value,
+    budget: document.getElementById('f-budget').value,
+    down: document.getElementById('f-down').value,
+    installment: document.getElementById('f-installment').value,
+    status: document.getElementById('f-status').value,
+    next: document.getElementById('f-next').value,
+    notes: document.getElementById('f-notes').value.trim(),
+  };
+  if (currentId) {
+    Object.assign(clients.find(x => x.id === currentId), data);
+  } else {
+    clients.push({ id: uid(), created: today(), history: [], ...data });
+  }
+  save();
+  showScreen('list');
+}
+function deleteClient(id) {
+  openModal('تمسح العميل ده نهائي؟', 'none', ok => {
+    if (!ok) return;
+    clients = clients.filter(x => x.id !== id);
+    save();
+    showScreen('list');
+  });
+}
+
+// ---------- سجل المكالمات ----------
+function logCall(id) {
+  openModal('سجّل المكالمة', 'select', res => {
+    if (!res) return;
+    const c = clients.find(x => x.id === id);
+    if (!c.first) c.first = today();
+    c.history.unshift({ date: today(), time: nowTime(), outcome: res.outcome, text: res.note.trim() });
+    save();
+    openDetail(id);
+  });
+}
+function markDone(id) {
+  const c = clients.find(x => x.id === id);
+  c.history.unshift({ date: today(), time: nowTime(), outcome: 'تمت المتابعة', text: '' });
+  c.next = '';
+  save();
+  render();
+}
+function histLine(h) {
+  const when = `${h.date || ''} ${h.time || ''}`.trim();
+  const what = h.outcome || h.text || '';
+  const note = h.outcome && h.text ? `<div class="mut">${esc(h.text)}</div>` : '';
+  return `<div class="hist"><div class="mut">📅 ${esc(when)} · <b>${esc(what)}</b></div>${note}</div>`;
+}
+
+// ---------- التفاصيل ----------
+function openDetail(id) {
+  const c = clients.find(x => x.id === id);
+  if (!c) return;
+  currentId = id;
+  const hist = c.history.map(histLine).join('') || '<div class="mut">مفيش مكالمات مسجلة لسه</div>';
+  document.getElementById('detail').innerHTML = `
+    <div class="card">
+      <h2 style="margin:0 0 8px">${esc(c.name)}</h2>
+      <div class="mut">📞 ${esc(c.phone || '-')}</div>
+      <div class="mut">🏗️ المشروع: ${esc(c.project || '-')}</div>
+      <div class="mut">🏠 النوع: ${esc(c.type || '-')} · 🔑 الاستلام: ${esc(c.handover || '-')}</div>
+      <div class="mut">📅 أول مكالمة: ${esc(c.first || '-')}</div>
+      <div class="mut">🕒 آخر تواصل: ${esc(lastContact(c))}</div>
+      <div class="mut">💰 الميزانية: ${c.budget ? Number(c.budget).toLocaleString('ar-EG') + ' ج.م' : '-'}</div>
+      ${c.down ? `<div class="mut">💵 المقدم: ${Number(c.down).toLocaleString('ar-EG')} ج.م</div>` : ''}
+      ${c.installment ? `<div class="mut">📆 القسط: ${Number(c.installment).toLocaleString('ar-EG')} ج.م/شهر</div>` : ''}
+      <span class="badge">${esc(c.status || '')}</span>
+      ${c.next ? `<div class="mut due" style="margin-top:6px">⏰ المتابعة الجاية: ${c.next}</div>` : ''}
+      ${c.notes ? `<div class="mut" style="margin-top:8px">📝 ${esc(c.notes)}</div>` : ''}
+      <div class="actions">
+        ${c.phone ? `<a href="tel:${esc(c.phone)}"><button class="btn2">📞 اتصل</button></a>` : ''}
+        ${c.phone ? `<a href="https://wa.me/2${esc(c.phone.replace(/^0/,''))}"><button class="btn2">💬 واتساب</button></a>` : ''}
+        <button class="btn2" onclick="logCall('${c.id}')">➕ سجل مكالمة</button>
+        <button class="btn2" onclick="openEdit('${c.id}')">✏️ تعديل</button>
+        <button class="btn btnr" style="width:auto" onclick="deleteClient('${c.id}')">🗑️ مسح</button>
+      </div>
+    </div>
+    <div class="card"><h3>سجل المكالمات</h3>${hist}</div>
+    <button class="btn2" style="width:100%" onclick="showScreen('list')">⬅️ رجوع للعملاء</button>`;
+  showScreen('detail');
+}
+
+// ---------- القائمة ----------
+function lastContact(c) {
+  const h = (c.history || [])[0];
+  return (h && h.date) ? h.date : (c.created || '0000-00-00');
+}
+
+function render() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const sortBy = document.getElementById('sort').value;
+  const t = today();
+  const open = c => c.status !== 'تم البيع' && c.status !== 'مش مهتم';
+  const due = clients.filter(c => c.next && c.next <= t && open(c));
+
+  document.getElementById('alerts').innerHTML = due.length
+    ? `<div class="alert">⏰ عندك <b>${due.length}</b> متابعة النهارده أو متأخرة: ${due.map(c => esc(c.name)).join('، ')}</div>`
+    : '';
+
+  let list = clients.filter(c => {
+    if (typeFilter !== 'الكل' && (c.type || '') !== typeFilter) return false;
+    const hay = [c.name, c.phone, c.project, c.type, c.handover, c.status].join(' ').toLowerCase();
+    return !q || hay.includes(q);
+  });
+
+  const cmp = {
+    project: (a,b) => (a.project||'\uffff').localeCompare(b.project||'\uffff','ar') || a.name.localeCompare(b.name,'ar'),
+    name: (a,b) => a.name.localeCompare(b.name,'ar'),
+    next: (a,b) => (a.next||'9999') < (b.next||'9999') ? -1 : (a.next||'9999') > (b.next||'9999') ? 1 : 0,
+    new: (a,b) => (b.created||'') < (a.created||'') ? -1 : 1,
+    last: (a,b) => lastContact(a).localeCompare(lastContact(b)),
+  };
+  list.sort(cmp[sortBy]);
+
+  const el = document.getElementById('list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty">${clients.length ? 'مفيش نتائج للبحث ده' : 'مفيش عملاء لسه. اضغط "عميل جديد" تحت'}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(c => {
+    const isDue = c.next && c.next <= t && open(c);
+    return `
+    <div class="card" onclick="openDetail('${c.id}')">
+      <h3>${esc(c.name)}</h3>
+      <div class="mut">🏗️ ${esc(c.project || '-')} · 🏠 ${esc(c.type || '-')}</div>
+      <div class="mut">🔑 الاستلام: ${esc(c.handover || '-')} · 📞 ${esc(c.phone || '-')}</div>
+      ${c.budget ? `<div class="mut">💰 الميزانية: ${Number(c.budget).toLocaleString('ar-EG')} ج.م</div>` : ''}
+      ${c.down ? `<div class="mut">💵 مقدم: ${Number(c.down).toLocaleString('ar-EG')} ج.م · 📆 قسط: ${Number(c.installment || 0).toLocaleString('ar-EG')} ج.م/شهر</div>` : ''}
+      <span class="badge">${esc(c.status || '')}</span>
+      ${c.next ? `<span class="mut ${isDue ? 'due' : ''}"> ⏰ ${c.next}</span>` : ''}
+      <div class="mut">🕒 آخر تواصل: ${esc(lastContact(c))}</div>
+      <div class="actions" onclick="event.stopPropagation()">
+        ${c.phone ? `<a href="tel:${esc(c.phone)}"><button class="btn" style="width:auto">📞 اتصل</button></a>` : ''}
+        ${c.next ? `<button class="btn2" onclick="markDone('${c.id}')">✅ اتابعت</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('search').addEventListener('input', render);
+document.getElementById('sort').addEventListener('change', render);
+
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+renderChips();
+applyTheme();
+render();
+</script>
+</body>
+</html>
